@@ -1,0 +1,130 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  email         String    @unique
+  password      String
+  role          Role      @default(OPERATOR)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  contracts     Contract[]
+  requests      ServiceRequest[]
+}
+
+enum Role {
+  ADMIN
+  COMMERCIAL
+  OPERATOR
+}
+
+model Client {
+  id            String    @id @default(cuid())
+  name          String
+  segment       String    // home, retail, industry, winery
+  address       String
+  zone          String
+  phone         String
+  email         String
+  riskLevel     String    @default("low") // low, medium, high
+  notes         String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  contracts     Contract[]
+  quotes        Quote[]
+}
+
+model Contract {
+  id            String    @id @default(cuid())
+  clientId      String
+  client        Client    @relation(fields: [clientId], references: [id])
+  serviceType   String    // Alarm monitoring, CCTV maintenance, etc.
+  startDate     DateTime
+  renewalDate   DateTime
+  expiryDate    DateTime?
+  billingCycle  String    // monthly, quarterly, yearly
+  status        ContractStatus @default(ACTIVE)
+  assignedUserId String?
+  assignedUser  User?     @relation(fields: [assignedUserId], references: [id])
+  notes         String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  history       RenewalHistory[]
+}
+
+enum ContractStatus {
+  ACTIVE
+  EXPIRING
+  EXPIRED
+  SUSPENDED
+}
+
+model RenewalHistory {
+  id                String    @id @default(cuid())
+  contractId        String
+  contract          Contract  @relation(fields: [contractId], references: [id])
+  renewalDate       DateTime
+  previousRenewalDate DateTime
+  notes             String?
+  createdAt         DateTime  @default(now())
+}
+
+model Quote {
+  id            String    @id @default(cuid())
+  clientId      String
+  client        Client    @relation(fields: [clientId], references: [id])
+  status        QuoteStatus @default(DRAFT)
+  notes         String?
+  totalAmount   Decimal   @default(0)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  items         QuoteItem[]
+}
+
+enum QuoteStatus {
+  DRAFT
+  SENT
+  ACCEPTED
+  REJECTED
+}
+
+model QuoteItem {
+  id            String    @id @default(cuid())
+  quoteId       String
+  quote         Quote     @relation(fields: [quoteId], references: [id])
+  description   String
+  quantity      Int
+  unitPrice     Decimal
+  total         Decimal
+  type          String    // camera, sensor, monitoring, etc.
+}
+
+model ServiceRequest {
+  id                String    @id @default(cuid())
+  name              String
+  phone             String
+  zone              String
+  segment           String
+  serviceRequested  String
+  message           String?
+  status            RequestStatus @default(NEW)
+  assignedUserId    String?
+  assignedUser      User?     @relation(fields: [assignedUserId], references: [id])
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+}
+
+enum RequestStatus {
+  NEW
+  CONTACTED
+  QUOTED
+  CONVERTED
+  LOST
+}
